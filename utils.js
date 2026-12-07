@@ -45,7 +45,7 @@ function _particlesPosition(bufferGeometry) {
 
 // Float32Array
 // 24-09-05_名前変更　_particlesPosition
-export function _particlesPositionForNumber(bufferGeometry, positionsNum) {
+function _particlesPositionForNumber(bufferGeometry, positionsNum) {
   const material = new THREE.MeshBasicMaterial()
   const mesh = new THREE.Mesh(bufferGeometry.toNonIndexed(), material)
   const sampler = new THREE.MeshSurfaceSampler(mesh).build()
