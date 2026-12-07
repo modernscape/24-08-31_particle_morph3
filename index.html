@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>39をアレンジして再現</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r122/three.min.js"></script>
+    <script src="../three.js_r79/examples/js/gsap.min.js"></script>
+    <script src="../three.js_r79/examples/js/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.co/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://unpkg.com/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.131.3/examples/js/math/MeshSurfaceSampler.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.131.3/examples/js/loaders/MTLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.131.3/examples/js/loaders/OBJLoader.js"></script>
+    <script src="../three.js_r79/examples/js/controls/TrackballControls.js"></script>
+    <script src="../three.js_r79/examples/jsm/utils/bufferGeometryUtils.js"></script>
+    <script src="_utils.js"></script>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+      }
+
+      * {
+        -webkit-user-select: none; /* Chrome or Safari */
+        -moz-user-select: none; /* FireFox */
+        -ms-user-select: none; /* IE */
+        -o-user-select: none; /* Opera */
+        user-select: none;
+      }
+      :root {
+        --main-color: rgb(175, 175, 175);
+      }
+      div#canvas-frame {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        position: relative;
+        z-index: 2;
+      }
+      html {
+        height: 100%;
+      }
+      body {
+        background-image: url('img/white4.jpg');
+        background-repeat: no-repeat;
+        background-size: cover;
+        /* background-color: black; */
+        background-position: center;
+        height: 100%;
+      }
+      #back-filter {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+      }
+      .original-css-backdropFilter {
+        width: 100%;
+        height: 100%;
+        /* background-color: rgba(0, 0, 0, 0.5); */
+        /* backdrop-filter: blur(1px) brightness(0.5) opacity(50%) saturate(40%); */
+      }
+
+      #text {
+        color: var(--main-color);
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1000;
+      }
+
+      p.tap {
+        position: absolute;
+        width: 100px;
+        height: 100px;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+        opacity: 0.9;
+        background-image: url(img/tap.png);
+        background-size: contain;
+        user-select: none;
+        opacity: 0;
+      }
+
+      #btn {
+        position: absolute;
+        left: 20px;
+        bottom: 20px;
+        z-index: 1000;
+        padding: 10px 50px;
+      }
+    </style>
+    <script>
+      window.addEventListener('load', function () {
+        threeStart();
+        resize();
+
+        document.body.addEventListener('pointerdown', function (e) {
+          // if (step >= stepMax && longPressed == false) {
+          //   longPressed = true;
+          //   generatePos_cur();
+          //   per = 0.999;
+          // }
+        });
+        document.body.addEventListener('pointerup', function (e) {
+          // longPressed = false;
+          // generatePos_cur();
+          // per = 0.0;
+        });
+      });
+      window.addEventListener('resize', function () {
+        resize();
+      });
+
+      function resize() {
+        var w = document.documentElement.clientWidth;
+        var h = document.documentElement.clientHeight;
+
+        backFilter.style.height = h;
+
+        canvasFrame.style.width = w;
+        canvasFrame.style.height = h;
+        canvasFrame.style.left = 0;
+        canvasFrame.style.top = 0;
+        camera.aspect = w / h;
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(w, h);
+        camera.updateProjectionMatrix(); // ⭐️⭐️⭐️⭐️⭐️
+      }
+
+      var canvasFrame, renderer, scene;
+      function threeStart() {
+        initThree(); //Three.js初期化関数の実行
+        initCamera(); //カメラ初期化関数の実行
+        initLight(); //光源初期化関数の実行
+        initObject(); //オブジェクト初期化関数の実行
+        loop();
+      }
+
+      function initThree() {
+        //キャンバスフレームDOM要素の取得
+        canvasFrame = document.getElementById('canvas-frame');
+        backFilter = document.getElementById('back-filter');
+
+        //レンダラーオブジェクトの生成
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+
+        if (!renderer) alert('Three.js の初期化に失敗しました');
+        //レンダラーのサイズの設定
+        renderer.setSize(canvasFrame.clientWidth, canvasFrame.clientHeight);
+        //キャンバスフレームDOM要素にcanvas要素を追加
+        canvasFrame.appendChild(renderer.domElement);
+
+        //レンダラークリアーカラーの設定
+        renderer.setClearColor(0x000000, 0.5);
+        renderer.setPixelRatio(window.devicePixelRatio);
+
+        //シーンオブジェクトの生成
+        scene = new THREE.Scene();
+      }
+
+      var camera, trackball; //カメラオブジェクト
+      function initCamera() {
+        //カメラオブジェクトの生成
+        camera = new THREE.PerspectiveCamera(45, canvasFrame.clientWidth / canvasFrame.clientHeight, 1, 10000);
+        //カメラの位置の設定
+        camera.position.set(2000, 2000, 400);
+        //カメラの上ベクトルの設定
+        camera.up.set(0, 0, 1);
+        //カメラの中心位置ベクトルの設定
+        camera.lookAt({ x: 0, y: 0, z: 0 }); //トラックボール利用時は自動的に無効
+
+        camera._zoomFacfor = 0.0; // phase_1 用
+
+        trackball = new THREE.TrackballControls(camera, canvasFrame);
+        //トラックボール動作範囲のサイズとオフセットの設定
+        trackball.screen.width = canvasFrame.clientWidth; //横幅
+        trackball.screen.height = canvasFrame.clientHeight; //縦幅
+        trackball.screen.offsetLeft = canvasFrame.getBoundingClientRect().left; //左オフセット
+        trackball.screen.offsetTop = canvasFrame.getBoundingClientRect().top; //右オフセット
+
+        //トラックボールの回転無効化と回転速度の設定
+        trackball.noRotate = false;
+        trackball.rotateSpeed = 4.0;
+
+        //トラックボールの拡大無効化と拡大速度の設定
+        trackball.noZoom = false;
+        trackball.zoomSpeed = 4.0;
+
+        //トラックボールのカメラ中心移動の無効化と中心速度の設定
+        trackball.noPan = true;
+        trackball.panSpeed = 1.0;
+        trackball.target = new THREE.Vector3(0, 0, 0);
+
+        //トラックボールのスタティックムーブの有効化
+        trackball.staticMoving = true;
+        //トラックボールのダイナミックムーブ時の減衰定数
+        trackball.dynamicDampingFactor = 0.3;
+
+        trackball.minDistance = 400; // 250
+        trackball.maxDistance = 3000; // 1200
+      }
+
+      function initLight() {
+        directionalLight = new THREE.DirectionalLight(0xffffff, 1.0, 0);
+
+        directionalLight.position.set(50, 20, 100);
+
+        ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+
+        scene.add(ambientLight);
+
+        scene.add(directionalLight);
+
+        const pointLight = new THREE.PointLight(0xffffff, 1, 100);
+        pointLight.position.set(-20, -60, 70);
+        scene.add(pointLight);
+
+        const sphereSize = 10;
+        const pointLightHelper = new THREE.PointLightHelper(pointLight, sphereSize);
+        // scene.add(pointLightHelper);
+
+        const pointLight2 = new THREE.PointLight(0x0000ff, 0.5, 1000);
+        pointLight2.position.set(20, 60, -70);
+        scene.add(pointLight2);
+
+        const pointLightHelper2 = new THREE.PointLightHelper(pointLight2, sphereSize);
+        // scene.add(pointLightHelper2);
+
+        const pointLight3 = new THREE.PointLight(0xff00ff, 0.3, 100);
+        pointLight3.position.set(20, -100, -50);
+        scene.add(pointLight3);
+
+        const pointLightHelper3 = new THREE.PointLightHelper(pointLight3, sphereSize);
+        // scene.add(pointLightHelper3);
+      }
+
+      let points;
+
+      // const modelName = '015';
+
+      const particlesCount = 3_000; // パーティクルの数
+
+      function initObject() {
+        // const path = './model/' + modelName + '/';
+        // const path = './model/' + modelName + '/';
+        axes = new THREE.AxesHelper(200);
+        axes.position.set(0, 0, 0);
+        // scene.add(axes);
+
+        const sphereGeometry = new THREE.SphereBufferGeometry(500, 16, 16);
+        const icosahefronGeometry = new THREE.IcosahedronBufferGeometry(500, 0);
+
+        const geometry = new THREE.BufferGeometry();
+        const firstPos = _particlesPositionForNumber(sphereGeometry, particlesCount);
+        const secondPos = _particlesPositionForNumber(icosahefronGeometry, particlesCount);
+
+        const phaseValue = []; // attribute float phaseValue; -1.0 〜 1.0のランダムな値
+
+        for (let i = 0; i < particlesCount; i++) {
+          phaseValue.push((Math.random() - 0.5) * 2.0);
+        }
+
+        // let uvs = new Float32Array(firstPos.length / 1.5);
+
+        // for (let i = 0; i < uvs.length; i += 2) {
+        //   uvs[i] = 0.0;
+        //   uvs[i + 1] = 0.0;
+
+        // }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(firstPos, 3));
+        geometry.setAttribute('secPosition', new THREE.BufferAttribute(secondPos, 3));
+        geometry.setAttribute('phaseValue', new THREE.BufferAttribute(new Float32Array(phaseValue), 1));
+
+        const canvas = generateCanvas_Gaussian();
+        const texture = new THREE.Texture(canvas);
+        texture.needsUpdate = true;
+
+        const material2 = new THREE.RawShaderMaterial({
+          vertexShader: document.getElementById('vertexShader').textContent,
+          fragmentShader: document.getElementById('fragmentShader').textContent,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthTest: false, // ⭐️⭐️⭐️⭐️⭐️
+          fog: true,
+          uniforms: {
+            u_sec1: { type: 'f', value: 0.0 },
+            u_time: { type: 'f', value: 0.0 },
+            u_animationRange: { type: 'f', value: 0.0 },
+            tex: { type: 't', value: texture },
+          },
+        });
+
+        points = new THREE.Points(geometry, material2);
+        scene.add(points);
+
+        setInterval(animate, 5000);
+
+        loop(); //無限ループ関数の実行
+      }
+
+      let forward = false;
+      function animate() {
+        forward = !forward;
+        gsap.to(points.material.uniforms.u_sec1, {
+          value: forward ? 1.0 : 0.0,
+          duration: 3.0,
+        });
+
+        gsap
+          .to(points.material.uniforms.u_animationRange, {
+            duration: 4.0 / 2.0,
+            ease: 'none',
+            value: 1.0,
+          })
+          .eventCallback('onComplete', () => {
+            gsap.to(points.material.uniforms.u_animationRange, {
+              duration: 4.0 / 2.0,
+              ease: 'none',
+              value: 0.0,
+            });
+          });
+      }
+
+      function generateCanvas_Gaussian() {
+        //canvas要素の生成
+        var canvas = document.createElement('canvas');
+        //canvas要素のサイズ
+        canvas.width = 256; //横幅
+        canvas.height = 256; //縦幅
+        //コンテキストの取得
+        var context = canvas.getContext('2d');
+
+        //ガウス分布の平均値と分散
+        var x_ = canvas.width / 2; //平均値（x座標）
+        var y_ = canvas.height / 2; //平均値（y座標）
+        var sigma2 = 5000; //分散
+        //ビットマップデータのRGBAデータ格納配列
+        var bitmapData = [];
+        //RGBAデータ格納配列への値の代入
+        for (var j = 0; j < canvas.height; j++) {
+          for (var i = 0; i < canvas.width; i++) {
+            var index = (j * canvas.width + i) * 4; //各ピクセルの先頭を与えるインデクス番号
+            var x = i,
+              y = j;
+            //ガウス分布の値の取得
+            var f = Math.exp(-((x - x_) * (x - x_) + (y - y_) * (y - y_)) / (2 * sigma2));
+            //ビットマップデータのRGBAデータ
+            bitmapData[index + 0] = 255 * f; //R値
+            bitmapData[index + 1] = 255 * f; //R値
+            bitmapData[index + 2] = 255 * f; //R値
+            bitmapData[index + 3] = 255; //A値
+          }
+        }
+        //イメージデータオブジェクトの生成
+        var imageData = context.createImageData(canvas.width, canvas.height);
+        for (var i = 0; i < canvas.width * canvas.height * 4; i++) {
+          imageData.data[i] = bitmapData[i]; //配列のコピー
+        }
+        //return imageData;
+
+        //イメージデータオブジェクトからcanvasに描画する
+        context.putImageData(imageData, 0, 0);
+        return canvas;
+      }
+
+      function generateCanvas() {
+        const canvas = document.createElement('canvas');
+
+        canvas.width = 32;
+        canvas.height = 32;
+        const context = canvas.getContext('2d');
+
+        const x_ = canvas.width / 2;
+        const y_ = canvas.height / 2;
+        // const R = canvas.height / 3;
+
+        // 法線マップの場合
+        const bitmapData = [];
+        for (let j = 0; j < canvas.height; j++) {
+          for (let i = 0; i < canvas.width; i++) {
+            const index = (j * canvas.width + i) * 4; // RGBA分
+            const x = i;
+            const y = j;
+            const r = Math.sqrt((x - x_) * (x - x_) + (y - y_) * (y - y_)); // √(x*x) = (y*y)
+
+            const v = 256 - (r / (canvas.width / 2)) * 256;
+
+            bitmapData[index + 0] = v;
+            bitmapData[index + 1] = v;
+            bitmapData[index + 2] = v;
+            bitmapData[index + 3] = 255;
+
+            // bitmapData[index + 0] = 127 + (128 * (x - x_)) / R; //R値
+            // bitmapData[index + 1] = 127 + (128 * (y - y_)) / R; //G値
+            // bitmapData[index + 2] = 127 + (128 * (R - r)) / R; //B値
+            // bitmapData[index + 3] = 255; //A値
+          }
+        }
+
+        // console.log(bitmapData);
+
+        // テクスチャマップの場合
+
+        const imageData = context.createImageData(canvas.width, canvas.height);
+
+        for (let i = 0; i < canvas.width * canvas.height * 4; i++) {
+          imageData.data[i] = bitmapData[i];
+        }
+
+        context.putImageData(imageData, 0, 0); // 0,0 は描画位置
+        return canvas;
+      }
+
+      //////////////////////////////////////////////
+      // loop
+      //////////////////////////////////////////////
+      let sec_loop;
+
+      const speed = 0.003;
+
+      function loop() {
+        trackball.update();
+
+        if (points != undefined) {
+          points.rotation.x += speed;
+          points.rotation.y += speed;
+        }
+
+        points.material.uniforms.u_time.value += 0.01;
+
+        renderer.render(scene, camera);
+
+        makePicture();
+        requestAnimationFrame(loop);
+      }
+
+      //////////////////////////////////////////////
+      // その他
+      //////////////////////////////////////////////
+
+      var makePictureFlag = false;
+
+      //画像作成用イベント
+      window.addEventListener('keydown', function (e) {
+        //キーボードイベント時のキー取得
+        var keyChar = String.fromCharCode(e.keyCode).toLowerCase();
+
+        //キーボードの「s」が押された場合
+        if (keyChar == 's') {
+          makePictureFlag = true;
+        }
+      });
+
+      //画像作成関数
+      function makePicture() {
+        if (!makePictureFlag) return;
+
+        //グラフィックスが描画されたcanvas要素
+        var canvas = renderer.domElement;
+
+        //a要素の生成
+        var a = document.createElement('a');
+        //canvas要素→DataURL形式
+        a.href = canvas.toDataURL('image/png');
+        //PNGファイル名の命名
+        a.download = 'picture';
+        a.innerHTML = 'ダウンロード';
+
+        a.dispatchEvent(new PointerEvent('click'));
+
+        //id="thumbnails"のdiv要素の子要素にa要素を追加
+        document.getElementsByTagName('body')[0].appendChild(a);
+
+        makePictureFlag = false;
+      }
+    </script>
+    <script id="vertexShader" type="x-shader/x-vertex">
+       #ifndef PI // if
+      // #define PI 3.141592653589793  PI -> 3.141592653589793) に置き換える
+      #define PI 3.141592653589793
+      #endif  // end if
+
+      attribute vec3 position;
+      attribute vec3 secPosition;
+
+      attribute float phaseValue;
+      //attribute vec2 uv;
+      //varying vec2 vUv;
+      uniform float u_sec1;
+      uniform float u_time;
+      uniform float u_animationRange;
+
+      uniform mat4 projectionMatrix;
+      uniform mat4 modelViewMatrix;
+      uniform sampler2D tex;
+
+      // ◯ 使用　easing  SineInOut（ゆっくり始まってゆっくり終わる）
+      float sineInOut(float t) { // t：変動（）
+        return -0.5 * (cos(PI * t) - 1.0); // -0.5 〜 0.5
+      }
+
+      void main() {
+
+        float randX = 0.2 * sineInOut(sin(u_time + phaseValue)) + 0.3;
+        float randY = 0.2 * sineInOut(cos(u_time + phaseValue)) + 0.3;
+        float randZ = randX + randY;
+
+       // vec3 toSecond = mix(position, secPosition, u_sec1);
+
+        vec3 toSecond = mix(position, secPosition, u_sec1) * (1.0 + 0.3 * sineInOut(u_animationRange));
+
+        //vec3 toSecond = position;
+
+
+        vec3 finalPosition = toSecond + vec3(randX, randY, randZ);
+
+        //vec3 toSecond = mix(position, secPosition, u_sec1);
+        // v_tex = tex; 　・・・NG！
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPosition, 1.0);
+
+        float sizeRange = 20.0 * phaseValue;
+        float sizeMoveRange = 20.0;
+        //gl_PointSize = 10.0;
+        gl_PointSize = 10.0 + sizeRange + sizeMoveRange * sineInOut(sin(u_time * 0.1 * phaseValue));
+        //vUv = uv;
+      }
+    </script>
+    <script id="fragmentShader" type="x-shader/x-fragment">
+      precision highp float;
+
+      uniform sampler2D tex;
+      uniform float u_sec1;
+      //varying vec2 vUv;
+
+      void main() {
+        //vec4 color = texture2D(tex, );
+        vec2 p = gl_PointCoord * 2.0 - 1.0; // -1.0 〜 1.0
+        float len = length(p);
+        float alpha = max(1.0 - len, 0.0);
+
+        vec4 texture = texture2D(tex, gl_PointCoord);
+
+        gl_FragColor = texture * vec4(1.0, 1.0-u_sec1, u_sec1, alpha);
+        //gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
+        // gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+      }
+    </script>
+  </head>
+
+  <body>
+    <div id="back-filter" class="original-css-backdropFilter"></div>
+    <div id="canvas-frame"></div>
+    <p id="text">39をアレンジして再現</p>
+    <p class="tap"></p>
+    <!-- <img src="img/tap.png" alt="" srcset="" /> -->
+    <!-- <input id="btn" type="button" value="animate" /> -->
+  </body>
+</html>
